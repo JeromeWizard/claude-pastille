@@ -1,0 +1,1 @@
+{ "name": "couleurs-projet", "version": "0.1.0", "description": "Pastille de couleur par projet dans le titre des conversations", "types": "./types/index.d.ts" }

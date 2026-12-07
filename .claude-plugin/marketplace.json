@@ -1,0 +1,5 @@
+{
+  "name": "claude-pastille",
+  "owner": { "name": "JeromeWizard" },
+  "plugins": [{ "name": "couleurs-projet", "source": "./" }]
+}
