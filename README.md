@@ -1,31 +1,36 @@
+<img src=".claude-plugin/icon.png" width="96" alt="claude-pastille icon">
+
 # claude-pastille
 
-Un mod Claude Code qui donne une couleur à chaque projet (dossier) :
+A Claude Code mod that gives each project folder its own color.
 
-- une pastille de couleur au début du titre de chaque conversation, visible dans la barre latérale ;
-- une légère teinte du fond de la fenêtre, adaptée au mode clair et au mode sombre ;
-- une pastille cliquable au-dessus du champ de saisie pour changer la couleur ;
-- la commande `/couleurs` qui liste tous tes projets et leur couleur.
+## What it does
 
-## Installation
+- Adds a color dot to the start of each conversation title, so the sidebar shows the project at a glance.
+- Tints the window background lightly, in light and dark mode.
+- Offers 10 distinct colors, one per project.
 
-Dans une session Claude Code, dans un terminal :
+## Install
+
+In a Claude Code session in a terminal:
 
 ```
 /plugin install couleurs-projet --marketplace JeromeWizard/claude-pastille
 ```
 
-Réponds `y` pour ajouter la marketplace, puis choisis la portée (user).
+Answer `y` to add the marketplace, then pick the user scope.
 
-Depuis un shell :
+From a shell:
 
 ```bash
 claude plugin install couleurs-projet --marketplace JeromeWizard/claude-pastille
 ```
 
-Dans l'application de bureau, où `/plugin` ne fonctionne pas : clique sur + à côté du champ de saisie, puis Plugins, Add marketplace avec `JeromeWizard/claude-pastille`, puis Add plugin.
+In the desktop app: click + next to the prompt box, then Plugins, Add marketplace with `JeromeWizard/claude-pastille`, then Add plugin.
 
-## Utilisation
+## Use
 
-1. Clique la pastille au-dessus du champ de saisie et choisis une couleur parmi les 10.
-2. Ou tape `/couleurs` pour choisir la couleur de chaque projet depuis un panneau.
+1. Click the dot above the prompt box and pick a color for the current project.
+2. Or type `/couleurs` to set the color of every project from one panel.
+
+New conversations in a colored project get the dot in their title after the first reply.
