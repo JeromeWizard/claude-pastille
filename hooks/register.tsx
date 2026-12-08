@@ -116,9 +116,9 @@ const lookAt = (hue: string, strength: number) => {
     light: {
       gray: {
         anchors: {
-          'surface-0': light(0.9),
-          'surface-1': light(0.93),
-          'surface-2': light(0.96),
+          'surface-0': light(0.8),
+          'surface-1': light(0.86),
+          'surface-2': light(0.92),
           'text-primary': mix(hue, '#141413', 0.88),
           'text-secondary': mix(hue, '#141413', 0.72),
           'text-muted': mix(hue, '#141413', 0.6),
