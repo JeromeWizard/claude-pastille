@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { PALETTE, cwdIn, emojiFor, hslToHex, hueOf, isWaitingFolder, isScratchFolder, isWorktreeFolder, lookFor, mix, normalizeColors, projectName, projectOf, toColor, withEmoji } from './register'
+import { PALETTE, cwdIn, emojiFor, hslToHex, hueOf, isWaitingFolder, isScratchFolder, isWorktreeFolder, lookFor, mix, normalizeColors, projectName, projectOf, retitlesFor, titleFor, toColor, withEmoji } from './register'
 
 test('projectOf maps folders to projects', () => {
   expect(projectOf('/Users/j/mon-projet')).toBe('/Users/j/mon-projet')
@@ -76,4 +76,29 @@ test('stored emoji colors become hex colors', () => {
   expect(toColor('#1f8a7a')).toBe('#1f8a7a')
   expect(toColor('nope')).toBe(undefined)
   expect(normalizeColors({ a: '🔴', b: '#123456', c: 'nope' })).toEqual({ a: '#d64541', b: '#123456' })
+})
+
+test('titleFor removes the mark when there is no color', () => {
+  expect(titleFor('🔴 Ma conversation', null)).toBe('Ma conversation')
+  expect(titleFor('Ma conversation', null)).toBe('Ma conversation')
+  expect(titleFor('🔴 Ma conversation', '🟢')).toBe('🟢 Ma conversation')
+})
+
+test('retitlesFor renames only the live conversations of the project that change', () => {
+  const sessions = [
+    { sessionId: 'a', title: 'Une', cwd: '/Users/j/mon-projet' },
+    { sessionId: 'b', title: '🔴 Deux', cwd: '/Users/j/mon-projet/.claude/worktrees/zone-1' },
+    { sessionId: 'c', title: '🟢 Trois', cwd: '/Users/j/mon-projet' },
+    { sessionId: 'd', title: 'Autre', cwd: '/Users/j/autre-projet' },
+    { sessionId: 'e', title: 'Archivée', cwd: '/Users/j/mon-projet', isArchived: true },
+    { sessionId: 'f', title: 'Attente', cwd: '/Users/j/.claude/spares/spare-1' },
+  ]
+  expect(retitlesFor(sessions, '/Users/j/mon-projet', '🟢').map(s => [s.sessionId, s.title])).toEqual([
+    ['a', '🟢 Une'],
+    ['b', '🟢 Deux'],
+  ])
+  expect(retitlesFor(sessions, '/Users/j/mon-projet', null).map(s => [s.sessionId, s.title])).toEqual([
+    ['b', 'Deux'],
+    ['c', 'Trois'],
+  ])
 })

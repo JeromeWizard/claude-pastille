@@ -31,7 +31,7 @@ const isPickerOpen = atom({ plugin: 'couleurs-projet', key: 'isPickerOpen' } as 
 const openProject = atom({ plugin: 'couleurs-projet', key: 'openProject' } as const, null)
 const projects = atom({ plugin: 'couleurs-projet', key: 'projects' } as const, [])
 
-type Session = { sessionId: string; title: string; cwd: string }
+type Session = { sessionId: string; title: string; cwd: string; isArchived?: boolean }
 
 export const projectOf = (cwd: string): string => {
   if (cwd.includes('/scratch-workspaces/')) return NO_FOLDER
@@ -41,13 +41,22 @@ export const projectOf = (cwd: string): string => {
 export const projectName = (key: string): string =>
   key === NO_FOLDER ? key : key.split('/').pop() || key
 
-export const withEmoji = (title: string, emoji: string): string => {
-  const bare = Object.keys(EMOJI_HUES).reduce(
+export const withoutEmoji = (title: string): string =>
+  Object.keys(EMOJI_HUES).reduce(
     (rest, mark) => (rest.startsWith(mark + ' ') ? rest.slice(mark.length + 1) : rest),
     title,
   )
-  return `${emoji} ${bare}`
-}
+
+export const withEmoji = (title: string, emoji: string): string => `${emoji} ${withoutEmoji(title)}`
+
+export const titleFor = (title: string, emoji: string | null): string =>
+  emoji === null ? withoutEmoji(title) : withEmoji(title, emoji)
+
+export const retitlesFor = (sessions: Session[], key: string, emoji: string | null): Session[] =>
+  sessions
+    .filter(session => !session.isArchived && !isWaitingFolder(session.cwd) && projectOf(session.cwd) === key)
+    .map(session => ({ ...session, title: titleFor(session.title, emoji) }))
+    .filter(session => session.title !== sessions.find(was => was.sessionId === session.sessionId)?.title)
 
 const toRgb = (hex: string): number[] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
 const toHex = (rgb: number[]): string => '#' + rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')
@@ -203,6 +212,7 @@ async function refreshProject($: EngineInterface) {
   const after = (await read($, colors))[key]
   if (key === (await read($, project)) && after === before) return
   await update($, project, () => key)
+  if (after === undefined && before !== undefined) await $.theme.clear()
   await paint($, key)
 }
 
@@ -213,10 +223,17 @@ async function callJson<T>($: EngineInterface, tool: string, args: Record<string
   return JSON.parse(text) as T
 }
 
-async function retitle($: EngineInterface, session: Session, emoji: string) {
-  const title = withEmoji(session.title, emoji)
+async function retitle($: EngineInterface, session: Session, emoji: string | null) {
+  const title = titleFor(session.title, emoji)
   if (title === session.title) return
   await $.mcp.call(SESSIONS, 'set_session_title', { session_id: session.sessionId, title })
+}
+
+async function retitleProject($: EngineInterface, key: string, emoji: string | null) {
+  const others = await callJson<Session[]>($, 'list_sessions', { limit: 20 })
+  for (const session of retitlesFor(others, key, emoji)) {
+    await $.mcp.call(SESSIONS, 'set_session_title', { session_id: session.sessionId, title: session.title })
+  }
 }
 
 export const normalizeColors = (stored: Record<string, string>): Colors =>
@@ -232,14 +249,20 @@ async function loadColors($: EngineInterface) {
   await update($, colors, () => normalizeColors(stored ?? {}))
 }
 
-async function setColor($: EngineInterface, key: string, hue: string) {
-  const next = { ...(await read($, colors)), [key]: hue }
+async function setColor($: EngineInterface, key: string, hue: string | null) {
+  const rest = Object.fromEntries(Object.entries(await read($, colors)).filter(([name]) => name !== key))
+  const next = hue === null ? rest : { ...rest, [key]: hue }
   await $.store.set(STORE_KEY, next)
   await update($, colors, () => next)
+  const emoji = hue === null ? null : emojiFor(hue)
   if (key === (await read($, project))) {
-    await paint($, key)
-    await applyToSelf($)
+    if (hue === null) await $.theme.clear()
+    else await paint($, key)
+    await retitle($, await callJson<Session>($, 'get_session', { session_id: 'self' }), emoji)
   }
+  await retitleProject($, key, emoji).catch(error =>
+    $.ui.toast(`couleurs-projet : anciennes conversations non renommées (${String(error)})`),
+  )
 }
 
 async function applyToSelf($: EngineInterface) {
@@ -256,11 +279,13 @@ export const register: Register = on => {
     await $.command.register({ name: 'couleurs', description: 'Choisir la couleur de chaque projet' })
     await loadColors($)
     await refreshProject($)
+    $.clock.every(5000, () => refreshProject($).catch(error => $.ui.toast(`couleurs-projet : ${String(error)}`)))
     return next(e)
   })
 
   on('prompt.submit', async ($, e, next) => {
     await refreshProject($).catch(error => $.ui.toast(`couleurs-projet : ${String(error)}`))
+    await applyToSelf($).catch(error => $.ui.toast(`couleurs-projet : ${String(error)}`))
     return next(e)
   })
 
@@ -290,6 +315,18 @@ export const register: Register = on => {
           {hue === undefined ? <Text dimColor>◯</Text> : <Text color={hue}>●</Text>}
         </Button>
         <Text>{projectName(key)}</Text>
+        {isOpen && (
+          <Button
+            key="pick-none"
+            label="Aucune couleur"
+            onPress={async () => {
+              await update($, isPickerOpen, () => false)
+              await setColor($, key, null)
+            }}
+          >
+            <Text dimColor>◯</Text>
+          </Button>
+        )}
         {isOpen &&
           PALETTE.map(swatch => (
             <Button
@@ -331,6 +368,16 @@ export const register: Register = on => {
             </Box>
             {opened === key && (
               <Box flexDirection="row" gap={1} flexWrap="wrap">
+                <Button
+                  key={`set-${key}-none`}
+                  label="Aucune couleur"
+                  onPress={async () => {
+                    await update($, openProject, () => null)
+                    await setColor($, key, null)
+                  }}
+                >
+                  <Text dimColor>◯</Text>
+                </Button>
                 {PALETTE.map(swatch => (
                   <Button
                     key={`set-${key}-${swatch}`}
